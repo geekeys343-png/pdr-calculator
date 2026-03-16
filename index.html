@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>State Farm PDR Estimator</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  background:#f0f2f5;color:#1a1a2e;font-size:15px;
+  -webkit-tap-highlight-color:transparent;
+  padding-bottom:100px;
+}
+header{
+  background:linear-gradient(135deg,#1a1a2e 0%,#16213e 100%);
+  color:#fff;padding:14px 16px 10px;text-align:center;
+  box-shadow:0 2px 8px rgba(0,0,0,.3);
+}
+header h1{font-size:17px;font-weight:800;letter-spacing:.5px}
+header .sub{font-size:10px;color:#8899aa;margin-top:2px}
+.warn-bar{background:#dc2626;color:#fff;text-align:center;padding:5px;font-size:10px;font-weight:700;letter-spacing:.3px}
+.save-indicator{
+  position:fixed;top:60px;right:10px;z-index:200;
+  background:#16a34a;color:#fff;padding:4px 10px;border-radius:6px;
+  font-size:11px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;
+}
+.save-indicator.show{opacity:1}
+
+/* === STEP INDICATOR === */
+.step-bar{
+  display:flex;align-items:center;justify-content:center;
+  padding:12px 16px 8px;background:#fff;
+  border-bottom:1px solid #e2e8f0;gap:0;
+}
+.step-node{
+  display:flex;flex-direction:column;align-items:center;gap:3px;cursor:default;
+  min-width:60px;position:relative;
+}
+.step-node.done{cursor:pointer}
+.step-circle{
+  width:30px;height:30px;border-radius:50%;
+  border:2.5px solid #cbd5e1;background:#fff;
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:800;color:#94a3b8;transition:all .2s;
+}
+.step-node.active .step-circle{border-color:#3b82f6;background:#3b82f6;color:#fff}
+.step-node.done .step-circle{border-color:#16a34a;background:#16a34a;color:#fff}
+.step-label{font-size:9px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.3px}
+.step-node.active .step-label{color:#3b82f6}
+.step-node.done .step-label{color:#16a34a}
+.step-line{width:24px;height:2.5px;background:#cbd5e1;margin:0 2px;margin-bottom:16px}
+.step-line.done{background:#16a34a}
+
+/* === STEP CONTAINERS === */
+.step{display:none;padding:12px;animation:fadeIn .2s ease}
+.step.show{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+
+/* === STEP 1: VEHICLE === */
+.vehicle-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.vehicle-grid .full{grid-column:1/-1}
+.card{background:#fff;border-radius:12px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.08);margin-bottom:10px}
+.card h2{font-size:13px;font-weight:800;color:#475569;margin-bottom:10px;text-transform:uppercase;letter-spacing:.8px}
+.field{display:flex;flex-direction:column;gap:3px}
+.field label{font-size:11px;color:#64748b;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.field input[type=text]{
+  padding:10px;border:1.5px solid #e2e8f0;border-radius:8px;
+  font-size:14px;background:#f8fafc;transition:border-color .15s;
+}
+.field input[type=text]:focus{border-color:#3b82f6;outline:none;background:#fff}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0}
+.toggle-row label{font-size:13px;flex:1;color:#334155}
+.toggle-row input[type=checkbox]{width:22px;height:22px;accent-color:#3b82f6;cursor:pointer}
+
+/* === STEP 2: PANEL SELECT === */
+.panel-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.panel-pick{
+  border:2px solid #e2e8f0;border-radius:10px;padding:12px 10px;
+  text-align:center;cursor:pointer;transition:all .15s;
+  background:#fff;user-select:none;
+}
+.panel-pick.selected{border-color:#3b82f6;background:#eff6ff}
+.panel-pick .pick-name{font-size:13px;font-weight:700;color:#1e293b}
+.panel-pick.selected .pick-name{color:#2563eb}
+.panel-pick .pick-check{font-size:18px;margin-bottom:2px;color:#cbd5e1}
+.panel-pick.selected .pick-check{color:#3b82f6}
+.select-count{text-align:center;font-size:12px;color:#64748b;font-weight:600;margin-bottom:10px}
+
+/* === STEP 3: DENT ENTRY === */
+.panel-nav{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:10px;
+}
+.panel-nav .pn-btn{
+  width:42px;height:42px;border-radius:10px;border:1.5px solid #d1d5db;
+  background:#fff;font-size:20px;cursor:pointer;color:#475569;
+  display:flex;align-items:center;justify-content:center;
+}
+.panel-nav .pn-btn:disabled{opacity:.3;cursor:default}
+.panel-nav .pn-btn:active:not(:disabled){background:#eff6ff}
+.panel-nav .pn-info{text-align:center}
+.panel-nav .pn-name{font-size:16px;font-weight:800;color:#1e293b}
+.panel-nav .pn-pos{font-size:11px;color:#64748b;font-weight:600}
+.dent-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.dent-col{display:flex;flex-direction:column;align-items:center;gap:4px}
+.dent-col .size-label{
+  font-size:10px;font-weight:800;letter-spacing:.5px;
+  padding:3px 6px;border-radius:4px;text-align:center;width:100%;
+}
+.dent-col .size-label.dime{background:#f1f5f9;color:#475569}
+.dent-col .size-label.nkl{background:#dbeafe;color:#1d4ed8}
+.dent-col .size-label.qtr{background:#fed7aa;color:#c2410c}
+.dent-col .size-label.half{background:#fecaca;color:#dc2626}
+.dent-col input[type=number]{
+  width:100%;padding:12px 4px;border:1.5px solid #d1d5db;
+  border-radius:8px;font-size:22px;font-weight:700;
+  text-align:center;-moz-appearance:textfield;background:#fff;
+}
+.dent-col input[type=number]:focus{border-color:#3b82f6;outline:none}
+.dent-col input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
+.opt-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #f1f5f9}
+.opt-row label{font-size:12px;color:#64748b;flex:1}
+.opt-row input[type=number]{
+  width:65px;padding:8px 4px;border:1.5px solid #d1d5db;
+  border-radius:8px;font-size:16px;font-weight:700;
+  text-align:center;-moz-appearance:textfield;
+}
+.opt-row input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
+.opt-row input[type=checkbox]{width:20px;height:20px;accent-color:#f59e0b}
+.opt-row .os-val{font-weight:700;font-size:13px;color:#dc2626;min-width:45px;text-align:right}
+.size-override{display:flex;gap:3px;margin-top:6px;align-items:center;padding:8px 0;border-top:1px solid #f1f5f9}
+.size-override .lbl{font-size:10px;color:#94a3b8;font-weight:600;margin-right:4px}
+.size-override .so-btn{
+  padding:4px 9px;border:1.5px solid #d1d5db;border-radius:5px;
+  font-size:11px;font-weight:700;cursor:pointer;background:#fff;transition:all .15s;
+}
+.size-override .so-btn.auto{border-style:dashed}
+.size-override .so-btn.selected{border-color:#3b82f6;background:#eff6ff;color:#2563eb}
+.panel-notes textarea{
+  width:100%;padding:8px;border:1.5px solid #e2e8f0;border-radius:8px;
+  font-size:12px;font-family:inherit;resize:vertical;min-height:40px;
+  background:#fafbfc;color:#475569;margin-top:6px;
+}
+.panel-notes textarea:focus{border-color:#3b82f6;outline:none;background:#fff}
+.panel-notes textarea::placeholder{color:#94a3b8}
+.panel-calc{
+  margin-top:8px;padding:10px;background:#f0f7ff;
+  border-radius:8px;font-size:12px;color:#475569;
+  display:flex;flex-wrap:wrap;gap:6px;align-items:center;
+}
+.badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:5px;font-size:11px;font-weight:700}
+.badge.severity{background:#e0e7ff;color:#3730a3}
+.badge.size-dominant{background:#dbeafe;color:#1d4ed8}
+.badge.base-price{background:#dcfce7;color:#166534}
+.badge.upcharge{background:#fef3c7;color:#92400e}
+.badge.mce-badge{background:#fee2e2;color:#dc2626}
+.badge.total-dents{background:#f1f5f9;color:#475569}
+.matrix-btn{
+  font-size:10px;color:#3b82f6;background:none;border:1px solid #3b82f6;
+  border-radius:4px;padding:2px 8px;cursor:pointer;font-weight:700;
+}
+.matrix-btn:active{background:#eff6ff}
+
+/* === STEP 4: REVIEW === */
+.review-panel{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:10px 12px;background:#fff;border-radius:8px;margin-bottom:6px;
+  border:1.5px solid #e2e8f0;cursor:pointer;transition:background .1s;
+}
+.review-panel:active{background:#f8fafc}
+.review-panel.mce{border-color:#fca5a5}
+.review-panel .rp-left{flex:1}
+.review-panel .rp-name{font-size:13px;font-weight:700;color:#1e293b}
+.review-panel .rp-detail{font-size:10px;color:#64748b;margin-top:1px}
+.review-panel .rp-price{font-size:15px;font-weight:800;color:#16a34a}
+.review-panel .rp-price.mce{color:#dc2626}
+.extras-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f1f5f9}
+.extras-row:last-child{border:none}
+.extras-row label{font-size:13px;flex:1;color:#334155}
+.extras-row input[type=number]{
+  width:60px;padding:8px;border:1.5px solid #d1d5db;
+  border-radius:8px;font-size:16px;text-align:center;-moz-appearance:textfield;
+}
+.extras-row input::-webkit-inner-spin-button{-webkit-appearance:none}
+.extras-row .val{font-weight:700;font-size:14px;min-width:55px;text-align:right;color:#16a34a}
+.totals-block{margin-top:10px;padding:12px;background:#f8fafc;border-radius:10px}
+.totals-block .tl{display:flex;justify-content:space-between;padding:3px 0;font-size:13px;color:#64748b}
+.totals-block .tl.grand{font-size:20px;color:#1a1a2e;font-weight:900;padding-top:8px;margin-top:6px;border-top:2px solid #e2e8f0}
+.totals-block .mce-warn{color:#dc2626;font-size:11px;font-weight:600}
+
+/* === FOOTER NAV === */
+#footer{
+  position:fixed;bottom:0;left:0;right:0;z-index:100;
+  background:linear-gradient(135deg,#1a1a2e 0%,#16213e 100%);
+  padding:8px 16px 12px;box-shadow:0 -4px 20px rgba(0,0,0,.3);
+}
+#footer .total-line{
+  text-align:center;font-size:18px;font-weight:900;color:#fff;margin-bottom:6px;
+}
+#footer .total-line .amt{color:#4ade80}
+#footer .nav-btns{display:flex;gap:10px}
+#footer .nav-btn{
+  flex:1;padding:12px;border:none;border-radius:10px;
+  font-size:14px;font-weight:700;cursor:pointer;transition:opacity .15s;
+}
+#footer .nav-btn:active{opacity:.7}
+#footer .nav-btn.back{background:rgba(255,255,255,.15);color:#fff}
+#footer .nav-btn.back:disabled{opacity:.2;cursor:default}
+#footer .nav-btn.next{background:#3b82f6;color:#fff}
+#footer .nav-btn.next.finish{background:#16a34a}
+
+/* === MODAL === */
+.modal-overlay{
+  display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);
+  z-index:300;align-items:center;justify-content:center;padding:20px;
+}
+.modal-overlay.show{display:flex}
+.modal{
+  background:#fff;border-radius:14px;max-width:420px;width:100%;
+  max-height:80vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.3);
+}
+.modal-head{
+  padding:14px 16px;border-bottom:1px solid #e2e8f0;display:flex;
+  justify-content:space-between;align-items:center;position:sticky;top:0;background:#fff;
+  border-radius:14px 14px 0 0;
+}
+.modal-head h3{font-size:15px;font-weight:800;color:#1e293b}
+.modal-close{
+  width:30px;height:30px;border:none;background:#f1f5f9;border-radius:8px;
+  font-size:18px;cursor:pointer;color:#64748b;font-weight:700;
+}
+.modal-body{padding:14px 16px}
+.matrix-table{width:100%;border-collapse:collapse;font-size:11px}
+.matrix-table th{background:#f8fafc;padding:6px 4px;text-align:center;font-weight:700;color:#475569;border:1px solid #e2e8f0}
+.matrix-table td{padding:5px 4px;text-align:center;border:1px solid #e2e8f0;font-weight:600}
+.matrix-table td.mce-cell{color:#dc2626;background:#fef2f2}
+.matrix-table td.current{background:#dbeafe;color:#1d4ed8;font-weight:800}
+.matrix-table .sev-label{text-align:left;font-size:10px;color:#64748b;white-space:nowrap}
+@media(max-width:350px){
+  .dent-grid{gap:4px}
+  .dent-col input[type=number]{padding:8px 2px;font-size:18px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>State Farm PDR Hail Estimator</h1>
+  <div class="sub">Matrix 04-29-2025 | Doc #100311</div>
+</header>
+<div class="warn-bar">VERIFY ALL VALUES AGAINST YOUR PHYSICAL MATRIX</div>
+<div class="save-indicator" id="save-ind">Saved</div>
+
+<!-- STEP INDICATOR -->
+<div class="step-bar" id="step-bar"></div>
+
+<!-- STEP 1: VEHICLE INFO -->
+<div class="step show" id="step-1">
+  <div class="card">
+    <h2>Estimate Info</h2>
+    <div class="vehicle-grid">
+      <div class="field">
+        <label>Estimator</label>
+        <input type="text" id="v-estimator" placeholder="Name" oninput="autoSave()">
+      </div>
+      <div class="field">
+        <label>Date</label>
+        <input type="text" id="v-date" readonly style="color:#64748b">
+      </div>
+      <div class="field">
+        <label>Year</label>
+        <input type="text" id="v-year" placeholder="2024" inputmode="numeric" maxlength="4" oninput="autoSave()">
+      </div>
+      <div class="field">
+        <label>Make</label>
+        <input type="text" id="v-make" placeholder="Toyota" oninput="autoSave()">
+      </div>
+      <div class="field">
+        <label>Model</label>
+        <input type="text" id="v-model" placeholder="Camry" oninput="autoSave()">
+      </div>
+      <div class="field">
+        <label>Color</label>
+        <input type="text" id="v-color" placeholder="Silver" oninput="autoSave()">
+      </div>
+      <div class="field full">
+        <label>VIN</label>
+        <input type="text" id="v-vin" placeholder="1HGBH41JXMN109186" maxlength="17" style="font-family:monospace;letter-spacing:1px" oninput="autoSave()">
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Vehicle Options</h2>
+    <div class="toggle-row">
+      <label>Full-size Van / SUV / Ext. Cab Truck</label>
+      <input type="checkbox" id="fullsize" onchange="recalcAll()">
+    </div>
+  </div>
+</div>
+
+<!-- STEP 2: PANEL SELECT -->
+<div class="step" id="step-2">
+  <div class="card">
+    <h2>Select Damaged Panels</h2>
+    <div class="select-count" id="select-count">0 panels selected</div>
+    <div class="panel-grid" id="panel-grid"></div>
+  </div>
+</div>
+
+<!-- STEP 3: DENT ENTRY -->
+<div class="step" id="step-3">
+  <div class="panel-nav" id="panel-nav">
+    <button class="pn-btn" id="pn-prev" onclick="prevPanel()">&#9664;</button>
+    <div class="pn-info">
+      <div class="pn-name" id="pn-name">Hood</div>
+      <div class="pn-pos" id="pn-pos">1 of 6</div>
+    </div>
+    <button class="pn-btn" id="pn-next" onclick="nextPanel()">&#9654;</button>
+  </div>
+  <div class="card" id="dent-card"></div>
+</div>
+
+<!-- STEP 4: REVIEW -->
+<div class="step" id="step-4">
+  <div class="card">
+    <h2>Additional Items</h2>
+    <div class="extras-row">
+      <label>R&I panels @ $10 (max $30)</label>
+      <input type="number" id="ri-panels" value="0" min="0" inputmode="numeric" oninput="recalcAll()" onfocus="this.select()">
+      <div class="val" id="ri-val">$0</div>
+    </div>
+    <div class="extras-row">
+      <label>Corrosion @ $10 (max $30)</label>
+      <input type="number" id="corrosion-panels" value="0" min="0" inputmode="numeric" oninput="recalcAll()" onfocus="this.select()">
+      <div class="val" id="corrosion-val">$0</div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Panel Breakdown</h2>
+    <div id="review-list"></div>
+  </div>
+  <div class="card">
+    <div class="totals-block" id="totals-block"></div>
+  </div>
+  <div style="text-align:center;margin:8px 0">
+    <button class="nav-btn next" style="background:#3b82f6;color:#fff;border:none;border-radius:10px;padding:12px 24px;font-size:14px;font-weight:700;cursor:pointer" onclick="resetAll()">Reset All</button>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<div id="footer">
+  <div class="total-line">TOTAL: <span class="amt" id="grand-total">$0.00</span></div>
+  <div class="nav-btns">
+    <button class="nav-btn back" id="btn-back" onclick="handleBack()" disabled>Back</button>
+    <button class="nav-btn next" id="btn-next" onclick="handleNext()">Next</button>
+  </div>
+</div>
+
+<!-- MATRIX MODAL -->
+<div class="modal-overlay" id="matrix-modal" onclick="if(event.target===this)closeModal('matrix-modal')">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="matrix-title">Panel Matrix</h3>
+      <button class="modal-close" onclick="closeModal('matrix-modal')">X</button>
+    </div>
+    <div class="modal-body" id="matrix-body"></div>
+  </div>
+</div>
+
+<script>
+const STORE_KEY='pdr_estimate_v3';
+const STEPS=[{label:'Vehicle'},{label:'Panels'},{label:'Dents'},{label:'Review'}];
+let curStep=1;
+
+const M={
+"Hood":{VL:[80,100,125,150],L:[125,175,200,250],MOD:[200,225,275,350],MED:[300,350,425,500],HVY:[375,400,500,null],SEV:[450,575,675,null],EXT:[550,650,750,null],LIM:[650,850,null,null],CEIL:[725,null,null,null]},
+"Roof":{VL:[100,125,150,200],L:[150,225,250,325],MOD:[250,300,350,425],MED:[375,425,525,600],HVY:[475,550,675,800],SEV:[550,675,800,900],EXT:[650,750,950,null],LIM:[750,950,1150,1450],CEIL:[950,1150,1350,1550]},
+"Deck Lid":{VL:[80,100,125,150],L:[125,150,200,250],MOD:[175,250,275,300],MED:[275,325,400,475],HVY:[375,450,500,null],SEV:[450,575,null,null],EXT:[550,null,null,null],LIM:[null,null,null,null],CEIL:[null,null,null,null]},
+"Roof Rail":{VL:[85,100,125,150],L:[125,150,175,null],MOD:[175,225,275,null],MED:[300,300,null,null],HVY:[null,null,null,null],SEV:[null,null,null,null],EXT:[null,null,null,null],LIM:[null,null,null,null],CEIL:[null,null,null,null]},
+"Fender":{VL:[80,100,125,150],L:[125,150,175,200],MOD:[175,225,225,275],MED:[275,300,350,null],HVY:[375,450,null,null],SEV:[null,null,null,null],EXT:[null,null,null,null],LIM:[null,null,null,null],CEIL:[null,null,null,null]},
+"Door":{VL:[80,100,125,150],L:[125,150,175,200],MOD:[175,225,225,250],MED:[275,300,350,375],HVY:[375,450,500,null],SEV:[450,null,null,null],EXT:[null,null,null,null],LIM:[null,null,null,null],CEIL:[null,null,null,null]},
+"Quarter":{VL:[80,100,125,125],L:[125,125,150,175],MOD:[175,175,225,250],MED:[225,250,300,null],HVY:[350,null,null,null],SEV:[null,null,null,null],EXT:[null,null,null,null],LIM:[null,null,null,null],CEIL:[null,null,null,null]},
+"Cab Corner":{VL:[80,100,125,125],L:[125,125,150,200],MOD:[175,200,225,275],MED:[225,250,300,375],HVY:[350,null,null,null],SEV:[null,null,null,null],EXT:[null,null,null,null],LIM:[null,null,null,null],CEIL:[null,null,null,null]},
+"Cowl/Other":{VL:[80,100,125,125],L:[100,125,150,175],MOD:[150,175,200,225],MED:[200,225,250,300],HVY:[350,null,null,null],SEV:[null,null,null,null],EXT:[null,null,null,null],LIM:[null,null,null,null],CEIL:[null,null,null,null]}
+};
+
+const SIZES=["DIME","NKL","QTR","HALF"];
+const SIZE_IDX={DIME:0,NKL:1,QTR:2,HALF:3};
+const SIZE_CSS={DIME:"dime",NKL:"nkl",QTR:"qtr",HALF:"half"};
+const SEVS=["VL","L","MOD","MED","HVY","SEV","EXT","LIM","CEIL"];
+const SEV_LABELS={VL:"Very Light (1-5)",L:"Light (6-15)",MOD:"Moderate (16-30)",MED:"Medium (31-50)",HVY:"Heavy (51-75)",SEV:"Severe (76-100)",EXT:"Extreme (101-150)",LIM:"Limit (151-200)",CEIL:"Ceiling (201+)"};
+
+function getSeverity(n){
+  if(n<=0)return null;
+  if(n<=5)return"VL";if(n<=15)return"L";if(n<=30)return"MOD";
+  if(n<=50)return"MED";if(n<=75)return"HVY";if(n<=100)return"SEV";
+  if(n<=150)return"EXT";if(n<=200)return"LIM";return"CEIL";
+}
+function getDominantSize(counts){
+  let max=0,dom="NKL";
+  SIZES.forEach(s=>{if(counts[s]>max){max=counts[s];dom=s}});
+  SIZES.forEach(s=>{if(counts[s]===max&&SIZE_IDX[s]>SIZE_IDX[dom])dom=s});
+  return dom;
+}
+function getPrice(type,sev,size){
+  const row=M[type];
+  if(!row||!row[sev])return{price:0,mce:true};
+  const val=row[sev][SIZE_IDX[size]];
+  if(val===null)return{price:0,mce:true};
+  return{price:val,mce:false};
+}
+
+const PANELS=[
+  {id:"hood",label:"Hood",type:"Hood"},
+  {id:"roof",label:"Roof",type:"Roof"},
+  {id:"deck",label:"Deck Lid",type:"Deck Lid"},
+  {id:"rr_l",label:"L Roof Rail",type:"Roof Rail"},
+  {id:"rr_r",label:"R Roof Rail",type:"Roof Rail"},
+  {id:"fdr_l",label:"L Fender",type:"Fender"},
+  {id:"fdr_r",label:"R Fender",type:"Fender"},
+  {id:"dr_lf",label:"LF Door",type:"Door"},
+  {id:"dr_rf",label:"RF Door",type:"Door"},
+  {id:"dr_lr",label:"LR Door",type:"Door"},
+  {id:"dr_rr",label:"RR Door",type:"Door"},
+  {id:"qtr_l",label:"L Quarter",type:"Quarter"},
+  {id:"qtr_r",label:"R Quarter",type:"Quarter"},
+  {id:"cab",label:"Cab Corner",type:"Cab Corner"},
+  {id:"cowl",label:"Cowl/Other",type:"Cowl/Other"}
+];
+
+const state={};
+let curPanelIdx=0;
+
+function defaultState(){return{active:false,counts:{DIME:0,NKL:0,QTR:0,HALF:0},oversize:0,upcharge:false,sizeOverride:null,notes:''}}
+
+// ===== STEP BAR =====
+function renderStepBar(){
+  const bar=document.getElementById('step-bar');
+  let html='';
+  STEPS.forEach((s,i)=>{
+    const n=i+1;
+    const cls=n===curStep?'active':n<curStep?'done':'';
+    if(i>0)html+=`<div class="step-line${n<=curStep?' done':''}"></div>`;
+    html+=`<div class="step-node ${cls}" ${n<curStep?`onclick="goStep(${n})"`:''}>`
+      +`<div class="step-circle">${n<curStep?'&#10003;':n}</div>`
+      +`<div class="step-label">${s.label}</div></div>`;
+  });
+  bar.innerHTML=html;
+}
+
+function goStep(n){
+  if(n<1||n>4)return;
+  if(n===3&&getSelectedPanels().length===0){alert('Select at least one panel first.');return}
+  curStep=n;
+  for(let i=1;i<=4;i++){
+    const el=document.getElementById('step-'+i);
+    el.classList.toggle('show',i===n);
+  }
+  renderStepBar();
+  updateFooter();
+  if(n===3)renderDentEntry();
+  if(n===4)renderReview();
+  autoSave();
+  window.scrollTo(0,0);
+}
+
+function handleBack(){
+  if(curStep===3&&curPanelIdx>0){curPanelIdx--;renderDentEntry();updateStep3Footer();window.scrollTo(0,0);return}
+  goStep(curStep-1);
+}
+
+function handleNext(){
+  if(curStep===4){copyEstimate();return}
+  if(curStep===3){
+    const sel=getSelectedPanels();
+    if(curPanelIdx<sel.length-1){curPanelIdx++;renderDentEntry();updateStep3Footer();window.scrollTo(0,0);return}
+  }
+  goStep(curStep+1);
+}
+
+function updateFooter(){
+  const back=document.getElementById('btn-back');
+  const next=document.getElementById('btn-next');
+  back.disabled=curStep===1;
+  back.textContent='Back';
+  if(curStep===4){next.textContent='Copy Summary';next.classList.add('finish')}
+  else{next.textContent='Next';next.classList.remove('finish')}
+  updateStep3Footer();
+}
+
+function updateStep3Footer(){
+  if(curStep!==3)return;
+  const back=document.getElementById('btn-back');
+  const next=document.getElementById('btn-next');
+  const sel=getSelectedPanels();
+  back.disabled=false;
+  back.textContent=curPanelIdx>0?'Prev Panel':'Back';
+  if(curPanelIdx<sel.length-1){next.textContent='Next Panel';next.classList.remove('finish')}
+  else{next.textContent='Review';next.classList.remove('finish')}
+}
+
+// ===== STEP 2: PANEL SELECT =====
+function getSelectedPanels(){return PANELS.filter(p=>state[p.id].active)}
+
+function buildPanelGrid(){
+  const grid=document.getElementById('panel-grid');
+  grid.innerHTML=PANELS.map(p=>`
+    <div class="panel-pick${state[p.id].active?' selected':''}" id="pick-${p.id}" onclick="togglePick('${p.id}')">
+      <div class="pick-check">${state[p.id].active?'&#9745;':'&#9744;'}</div>
+      <div class="pick-name">${p.label}</div>
+    </div>`).join('');
+  updateSelectCount();
+}
+
+function togglePick(id){
+  state[id].active=!state[id].active;
+  const el=document.getElementById('pick-'+id);
+  el.classList.toggle('selected',state[id].active);
+  el.querySelector('.pick-check').innerHTML=state[id].active?'&#9745;':'&#9744;';
+  updateSelectCount();
+  recalcAll();
+}
+
+function updateSelectCount(){
+  const n=getSelectedPanels().length;
+  document.getElementById('select-count').textContent=n+' panel'+(n!==1?'s':'')+' selected';
+}
+
+// ===== STEP 3: DENT ENTRY =====
+function renderDentEntry(){
+  const sel=getSelectedPanels();
+  if(sel.length===0)return;
+  if(curPanelIdx>=sel.length)curPanelIdx=sel.length-1;
+  const p=sel[curPanelIdx];
+  const s=state[p.id];
+
+  document.getElementById('pn-name').textContent=p.label;
+  document.getElementById('pn-pos').textContent=(curPanelIdx+1)+' of '+sel.length;
+  document.getElementById('pn-prev').disabled=curPanelIdx===0;
+  document.getElementById('pn-next').disabled=curPanelIdx===sel.length-1;
+
+  const total=SIZES.reduce((sum,sz)=>sum+s.counts[sz],0);
+  const severity=getSeverity(total);
+  const dominant=s.sizeOverride||getDominantSize(s.counts);
+  const result=total>0?getPrice(p.type,severity,dominant):{price:0,mce:false};
+
+  let calcHtml='';
+  if(total>0){
+    calcHtml+=`<span class="badge total-dents">${total} dents</span>`;
+    calcHtml+=`<span class="badge severity">${SEV_LABELS[severity]||severity}</span>`;
+    calcHtml+=`<span class="badge size-dominant">${s.sizeOverride?'&#9998; ':''}${dominant}</span>`;
+    if(result.mce)calcHtml+=`<span class="badge mce-badge">MCE - Negotiate</span>`;
+    else calcHtml+=`<span class="badge base-price">Base: $${result.price}</span>`;
+    if(s.upcharge&&!result.mce)calcHtml+=`<span class="badge upcharge">+25% +$${Math.round(result.price*0.25)}</span>`;
+    if(s.oversize>0)calcHtml+=`<span class="badge upcharge">OS +$${s.oversize*50}</span>`;
+  }
+
+  const card=document.getElementById('dent-card');
+  card.innerHTML=`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <h2 style="font-size:13px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:.8px;margin:0">Dent Counts</h2>
+      <button class="matrix-btn" onclick="showMatrix('${p.type}','${p.id}')">REF Matrix</button>
+    </div>
+    <div class="dent-grid">
+      ${SIZES.map(sz=>`
+        <div class="dent-col">
+          <div class="size-label ${SIZE_CSS[sz]}">${sz}</div>
+          <input type="number" value="${s.counts[sz]}" min="0" max="300" inputmode="numeric"
+            oninput="dentInput('${p.id}','${sz}',this.value)" onfocus="this.select()">
+        </div>`).join('')}
+    </div>
+    <div class="opt-row">
+      <label>Oversize (&gt;&#189;$) @ $50 ea</label>
+      <input type="number" value="${s.oversize}" min="0" inputmode="numeric"
+        oninput="osInput('${p.id}',this.value)" onfocus="this.select()">
+      <span class="os-val" id="os-display">${s.oversize>0?'+$'+(s.oversize*50):''}</span>
+    </div>
+    <div class="opt-row">
+      <label>+25% Upcharge (Alum / HSS / Dbl-Layer)</label>
+      <input type="checkbox" ${s.upcharge?'checked':''} onchange="upchargeInput('${p.id}',this.checked)">
+    </div>
+    <div class="size-override">
+      <span class="lbl">Billing size:</span>
+      <div class="so-btn auto${s.sizeOverride===null?' selected':''}" onclick="soInput('${p.id}',null)">AUTO</div>
+      ${SIZES.map(sz=>`<div class="so-btn${s.sizeOverride===sz?' selected':''}" onclick="soInput('${p.id}','${sz}')">${sz}</div>`).join('')}
+    </div>
+    <div class="panel-notes">
+      <textarea placeholder="Notes (access issues, body lines, etc.)" rows="2"
+        oninput="state['${p.id}'].notes=this.value;autoSave()">${s.notes}</textarea>
+    </div>
+    <div class="panel-calc" id="calc-badges">${calcHtml}</div>`;
+}
+
+function updateCalcBadges(){
+  const sel=getSelectedPanels();
+  if(sel.length===0||curPanelIdx>=sel.length)return;
+  const p=sel[curPanelIdx];
+  const s=state[p.id];
+  const total=SIZES.reduce((sum,sz)=>sum+s.counts[sz],0);
+  const severity=getSeverity(total);
+  const dominant=s.sizeOverride||getDominantSize(s.counts);
+  const result=total>0?getPrice(p.type,severity,dominant):{price:0,mce:false};
+  let html='';
+  if(total>0){
+    html+=`<span class="badge total-dents">${total} dents</span>`;
+    html+=`<span class="badge severity">${SEV_LABELS[severity]||severity}</span>`;
+    html+=`<span class="badge size-dominant">${s.sizeOverride?'&#9998; ':''}${dominant}</span>`;
+    if(result.mce)html+=`<span class="badge mce-badge">MCE - Negotiate</span>`;
+    else html+=`<span class="badge base-price">Base: $${result.price}</span>`;
+    if(s.upcharge&&!result.mce)html+=`<span class="badge upcharge">+25% +$${Math.round(result.price*0.25)}</span>`;
+    if(s.oversize>0)html+=`<span class="badge upcharge">OS +$${s.oversize*50}</span>`;
+  }
+  const el=document.getElementById('calc-badges');
+  if(el)el.innerHTML=html;
+  // update oversize display
+  const osEl=document.getElementById('os-display');
+  if(osEl)osEl.textContent=s.oversize>0?'+$'+(s.oversize*50):'';
+}
+
+function dentInput(id,sz,val){
+  state[id].counts[sz]=Math.max(0,parseInt(val)||0);
+  recalcAll();
+  updateCalcBadges();
+}
+function osInput(id,val){state[id].oversize=Math.max(0,parseInt(val)||0);recalcAll();updateCalcBadges()}
+function upchargeInput(id,v){state[id].upcharge=v;recalcAll();updateCalcBadges()}
+function soInput(id,sz){
+  state[id].sizeOverride=sz;
+  // update button selection visually
+  document.querySelectorAll('#dent-card .so-btn').forEach(b=>b.classList.remove('selected'));
+  if(sz===null)document.querySelector('#dent-card .so-btn.auto').classList.add('selected');
+  else{const btns=document.querySelectorAll('#dent-card .so-btn');btns.forEach(b=>{if(b.textContent===sz)b.classList.add('selected')})}
+  recalcAll();
+  updateCalcBadges();
+}
+
+function prevPanel(){if(curPanelIdx>0){curPanelIdx--;renderDentEntry();updateStep3Footer()}}
+function nextPanel(){const sel=getSelectedPanels();if(curPanelIdx<sel.length-1){curPanelIdx++;renderDentEntry();updateStep3Footer()}}
+
+// ===== STEP 4: REVIEW =====
+function renderReview(){
+  const sel=getSelectedPanels();
+  const isFullsize=document.getElementById('fullsize').checked;
+  let html='';
+  sel.forEach((p,idx)=>{
+    const s=state[p.id];
+    const total=SIZES.reduce((sum,sz)=>sum+s.counts[sz],0);
+    const sev=getSeverity(total);
+    const dom=s.sizeOverride||getDominantSize(s.counts);
+    const result=total>0?getPrice(p.type,sev,dom):{price:0,mce:false};
+    const base=result.price;
+    const upAmt=s.upcharge?Math.round(base*0.25):0;
+    const roofAmt=(isFullsize&&p.type==="Roof")?Math.round(base*0.25):0;
+    const osAmt=s.oversize*50;
+    const panelTotal=base+upAmt+roofAmt+osAmt;
+
+    const detail=total>0?`${total} dents | ${dom} | ${sev||'-'}`:s.oversize>0?'Oversize only':'No dents entered';
+    const priceText=result.mce?(osAmt>0?'MCE +$'+osAmt:'MCE'):total>0?'$'+panelTotal.toLocaleString():osAmt>0?'$'+osAmt:'--';
+    const isMce=result.mce&&total>0;
+
+    html+=`<div class="review-panel${isMce?' mce':''}" onclick="jumpToPanel(${idx})">
+      <div class="rp-left"><div class="rp-name">${p.label}</div><div class="rp-detail">${detail}</div></div>
+      <div class="rp-price${isMce?' mce':''}">${priceText}</div>
+    </div>`;
+  });
+  if(sel.length===0)html='<div style="text-align:center;color:#94a3b8;padding:20px;font-size:13px">No panels selected</div>';
+  document.getElementById('review-list').innerHTML=html;
+  renderTotals();
+}
+
+function renderTotals(){
+  const isFullsize=document.getElementById('fullsize').checked;
+  let totalPDR=0,totalUpcharge=0,totalOversize=0,mceCount=0;
+
+  getSelectedPanels().forEach(p=>{
+    const s=state[p.id];
+    const total=SIZES.reduce((sum,sz)=>sum+s.counts[sz],0);
+    const osAmt=s.oversize*50;
+    totalOversize+=osAmt;
+    if(total<=0)return;
+    const sev=getSeverity(total);
+    const dom=s.sizeOverride||getDominantSize(s.counts);
+    const result=getPrice(p.type,sev,dom);
+    if(result.mce){mceCount++;return}
+    totalPDR+=result.price;
+    if(s.upcharge)totalUpcharge+=Math.round(result.price*0.25);
+    if(isFullsize&&p.type==="Roof")totalUpcharge+=Math.round(result.price*0.25);
+  });
+
+  const riPanels=Math.max(0,parseInt(document.getElementById('ri-panels').value)||0);
+  const corrPanels=Math.max(0,parseInt(document.getElementById('corrosion-panels').value)||0);
+  const riTotal=Math.min(riPanels*10,30);
+  const corrTotal=Math.min(corrPanels*10,30);
+
+  document.getElementById('ri-val').textContent='$'+riTotal;
+  document.getElementById('corrosion-val').textContent='$'+corrTotal;
+
+  const grand=totalPDR+totalUpcharge+totalOversize+riTotal+corrTotal;
+
+  let html='';
+  html+=`<div class="tl"><span>PDR Subtotal</span><span>$${totalPDR.toFixed(2)}</span></div>`;
+  html+=`<div class="tl"><span>Upcharges</span><span>$${totalUpcharge.toFixed(2)}</span></div>`;
+  html+=`<div class="tl"><span>Oversize Dents</span><span>$${totalOversize.toFixed(2)}</span></div>`;
+  html+=`<div class="tl"><span>R&I + Corrosion</span><span>$${(riTotal+corrTotal).toFixed(2)}</span></div>`;
+  if(mceCount>0)html+=`<div class="tl"><span class="mce-warn">MCE panels need negotiation</span><span class="mce-warn">${mceCount}</span></div>`;
+  html+=`<div class="tl grand"><span>TOTAL</span><span>$${grand.toFixed(2)}</span></div>`;
+  document.getElementById('totals-block').innerHTML=html;
+}
+
+function jumpToPanel(idx){curPanelIdx=idx;goStep(3)}
+
+// ===== CALC =====
+function recalcAll(){
+  const isFullsize=document.getElementById('fullsize').checked;
+  let grand=0;
+  PANELS.forEach(p=>{
+    const s=state[p.id];
+    if(!s.active)return;
+    const total=SIZES.reduce((sum,sz)=>sum+s.counts[sz],0);
+    const osAmt=s.oversize*50;
+    grand+=osAmt;
+    if(total<=0)return;
+    const sev=getSeverity(total);
+    const dom=s.sizeOverride||getDominantSize(s.counts);
+    const result=getPrice(p.type,sev,dom);
+    if(result.mce)return;
+    grand+=result.price;
+    if(s.upcharge)grand+=Math.round(result.price*0.25);
+    if(isFullsize&&p.type==="Roof")grand+=Math.round(result.price*0.25);
+  });
+  const riPanels=Math.max(0,parseInt(document.getElementById('ri-panels').value)||0);
+  const corrPanels=Math.max(0,parseInt(document.getElementById('corrosion-panels').value)||0);
+  grand+=Math.min(riPanels*10,30)+Math.min(corrPanels*10,30);
+  document.getElementById('grand-total').textContent='$'+grand.toFixed(2);
+  autoSave();
+}
+
+// ===== SAVE / RESTORE =====
+let saveTimer=null;
+function autoSave(){
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>{
+    const data={
+      step:curStep,panelIdx:curPanelIdx,
+      vehicle:{
+        estimator:document.getElementById('v-estimator').value,
+        year:document.getElementById('v-year').value,
+        make:document.getElementById('v-make').value,
+        model:document.getElementById('v-model').value,
+        color:document.getElementById('v-color').value,
+        vin:document.getElementById('v-vin').value,
+      },
+      fullsize:document.getElementById('fullsize').checked,
+      ri:document.getElementById('ri-panels').value,
+      corrosion:document.getElementById('corrosion-panels').value,
+      panels:{}
+    };
+    PANELS.forEach(p=>{
+      const s=state[p.id];
+      if(s.active||SIZES.some(sz=>s.counts[sz]>0)||s.oversize>0||s.notes){
+        data.panels[p.id]={active:s.active,counts:{...s.counts},oversize:s.oversize,upcharge:s.upcharge,sizeOverride:s.sizeOverride,notes:s.notes};
+      }
+    });
+    try{localStorage.setItem(STORE_KEY,JSON.stringify(data))}catch(e){}
+    const ind=document.getElementById('save-ind');
+    ind.textContent='Saved';ind.classList.add('show');
+    setTimeout(()=>ind.classList.remove('show'),1200);
+  },500);
+}
+
+function loadSaved(){
+  try{
+    const raw=localStorage.getItem(STORE_KEY);
+    if(!raw)return;
+    const data=JSON.parse(raw);
+    if(data.vehicle){
+      if(data.vehicle.estimator)document.getElementById('v-estimator').value=data.vehicle.estimator;
+      if(data.vehicle.year)document.getElementById('v-year').value=data.vehicle.year;
+      if(data.vehicle.make)document.getElementById('v-make').value=data.vehicle.make;
+      if(data.vehicle.model)document.getElementById('v-model').value=data.vehicle.model;
+      if(data.vehicle.color)document.getElementById('v-color').value=data.vehicle.color;
+      if(data.vehicle.vin)document.getElementById('v-vin').value=data.vehicle.vin;
+    }
+    if(data.fullsize)document.getElementById('fullsize').checked=true;
+    if(data.ri)document.getElementById('ri-panels').value=data.ri;
+    if(data.corrosion)document.getElementById('corrosion-panels').value=data.corrosion;
+    if(data.panels){
+      Object.keys(data.panels).forEach(id=>{
+        if(!state[id])return;
+        Object.assign(state[id],data.panels[id]);
+      });
+    }
+    if(data.panelIdx)curPanelIdx=data.panelIdx;
+    if(data.step&&data.step>=1&&data.step<=4)curStep=data.step;
+  }catch(e){console.warn('Load failed',e)}
+}
+
+// ===== MATRIX =====
+function showMatrix(panelType,panelId){
+  const s=state[panelId];
+  const total=SIZES.reduce((sum,sz)=>sum+s.counts[sz],0);
+  const curSev=getSeverity(total);
+  const curSize=s.sizeOverride||getDominantSize(s.counts);
+  const row=M[panelType];
+  let html='<table class="matrix-table"><tr><th></th>';
+  SIZES.forEach(sz=>{html+=`<th>${sz}</th>`});
+  html+='</tr>';
+  SEVS.forEach(sev=>{
+    html+=`<tr><td class="sev-label">${sev}<br><span style="font-size:9px;color:#94a3b8">${(SEV_LABELS[sev].match(/\(.*\)/)||[''])[0]}</span></td>`;
+    SIZES.forEach((sz,i)=>{
+      const val=row[sev]?row[sev][i]:null;
+      const isCur=sev===curSev&&sz===curSize&&total>0;
+      if(val===null)html+=`<td class="mce-cell${isCur?' current':''}">MCE</td>`;
+      else html+=`<td${isCur?' class="current"':''}>${val}</td>`;
+    });
+    html+='</tr>';
+  });
+  html+='</table>';
+  if(total>0)html+=`<p style="margin-top:10px;font-size:11px;color:#64748b;text-align:center">Current: <strong>${curSev} / ${curSize}</strong></p>`;
+  document.getElementById('matrix-title').textContent=panelType+' Matrix';
+  document.getElementById('matrix-body').innerHTML=html;
+  document.getElementById('matrix-modal').classList.add('show');
+}
+function closeModal(id){document.getElementById(id).classList.remove('show')}
+
+// ===== COPY =====
+function buildSummaryText(){
+  const v={est:document.getElementById('v-estimator').value||'—',date:document.getElementById('v-date').value,year:document.getElementById('v-year').value,make:document.getElementById('v-make').value,model:document.getElementById('v-model').value,color:document.getElementById('v-color').value,vin:document.getElementById('v-vin').value};
+  const isFullsize=document.getElementById('fullsize').checked;
+  let lines=['PDR HAIL ESTIMATE','='.repeat(35),`Date: ${v.date}`,`Estimator: ${v.est}`];
+  if(v.year||v.make||v.model)lines.push(`Vehicle: ${v.year} ${v.make} ${v.model}`.trim());
+  if(v.color)lines.push(`Color: ${v.color}`);
+  if(v.vin)lines.push(`VIN: ${v.vin}`);
+  if(isFullsize)lines.push('Type: Full-size Van/SUV/Ext. Cab');
+  lines.push('','PANEL BREAKDOWN','-'.repeat(35));
+  let any=false;
+  getSelectedPanels().forEach(p=>{
+    const s=state[p.id];any=true;
+    const total=SIZES.reduce((sum,sz)=>sum+s.counts[sz],0);
+    const sev=getSeverity(total);const dom=s.sizeOverride||getDominantSize(s.counts);
+    const result=total>0?getPrice(p.type,sev,dom):{price:0,mce:false};
+    const base=result.price;const upAmt=s.upcharge?Math.round(base*0.25):0;
+    const roofAmt=(isFullsize&&p.type==="Roof")?Math.round(base*0.25):0;
+    const osAmt=s.oversize*50;const pt=base+upAmt+roofAmt+osAmt;
+    let line=`${p.label}: `;
+    if(result.mce)line+=`MCE (${total} dents, ${dom})`;
+    else if(total>0)line+=`$${pt} (${total} dents, ${dom}, ${sev})`;
+    else if(osAmt>0)line+=`$${osAmt} (oversize only)`;
+    lines.push(line);
+    const dd=SIZES.map(sz=>s.counts[sz]>0?`${sz}:${s.counts[sz]}`:null).filter(Boolean).join(' ');
+    if(dd)lines.push(`  Dents: ${dd}`);
+    if(s.oversize>0)lines.push(`  Oversize: ${s.oversize} x $50 = $${osAmt}`);
+    if(s.upcharge)lines.push(`  +25% upcharge: +$${upAmt}`);
+    if(roofAmt>0)lines.push(`  Full-size roof: +$${roofAmt}`);
+    if(s.notes)lines.push(`  Note: ${s.notes}`);
+  });
+  if(!any)lines.push('(No panels entered)');
+  lines.push('','TOTALS','-'.repeat(35));
+  lines.push(`TOTAL:         ${document.getElementById('grand-total').textContent}`);
+  lines.push('','State Farm Matrix #100311 (04-29-2025)','VERIFY VALUES AGAINST PHYSICAL MATRIX');
+  return lines.join('\n');
+}
+
+function copyEstimate(){
+  const text=buildSummaryText();
+  function showCopied(){
+    const ind=document.getElementById('save-ind');
+    ind.textContent='Copied!';ind.classList.add('show');
+    setTimeout(()=>{ind.classList.remove('show');ind.textContent='Saved'},1500);
+  }
+  function fallbackCopy(){
+    const ta=document.createElement('textarea');
+    ta.value=text;ta.style.cssText='position:fixed;left:-9999px';
+    document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,99999);
+    try{document.execCommand('copy');showCopied()}catch(e){alert('Copy failed — long-press to select text manually.')}
+    document.body.removeChild(ta);
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(showCopied).catch(fallbackCopy);
+  }else{fallbackCopy()}
+}
+
+// ===== RESET =====
+function resetAll(){
+  if(!confirm('Reset entire estimate?'))return;
+  PANELS.forEach(p=>state[p.id]=defaultState());
+  document.getElementById('fullsize').checked=false;
+  document.getElementById('ri-panels').value=0;
+  document.getElementById('corrosion-panels').value=0;
+  ['v-estimator','v-year','v-make','v-model','v-color','v-vin'].forEach(id=>document.getElementById(id).value='');
+  try{localStorage.removeItem(STORE_KEY)}catch(e){}
+  curPanelIdx=0;
+  goStep(1);
+  buildPanelGrid();
+  recalcAll();
+}
+
+// ===== INIT =====
+function init(){
+  document.getElementById('v-date').value=new Date().toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'});
+  PANELS.forEach(p=>state[p.id]=defaultState());
+  loadSaved();
+  buildPanelGrid();
+  renderStepBar();
+  goStep(curStep);
+  recalcAll();
+}
+init();
+</script>
+</body>
+</html>
